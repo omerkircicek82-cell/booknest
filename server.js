@@ -1,4 +1,5 @@
 'use strict';
+if(Number(process.versions.node.split('.')[0])<24){console.error('Book Nest için Node.js 24 veya üstü gerekli. Mevcut sürüm: '+process.versions.node+'. Ubuntu kurulumu: deploy/ubuntu/README.md');process.exit(1);}
 const http=require('node:http'), fs=require('node:fs/promises'), path=require('node:path'), crypto=require('node:crypto');
 const {lookupBooks,comparePrices,retailerFor}=require('./lib/catalog');
 const {LocalDatabase}=require('./lib/local-db');

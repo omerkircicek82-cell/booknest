@@ -1,6 +1,8 @@
 # The Book Nest
 
-Bu sürüm mevcut Windows/IIS sitesi için hazırlanmıştır. Bulutta geliştirmek ve tarayıcı testlerini çalıştırmak için aynı uç noktaları sağlayan Node.js sunucusu da vardır. IIS yayını Node.js gerektirmez.
+Ubuntu için **Node.js 24 + SQLite** sürümünü kullanın: [Ubuntu kurulumu, Nginx ve systemd](deploy/ubuntu/README.md). Yönetici paneli, kalıcı kitap veritabanı ve özel kaynak günlükleri Node.js sunucusunda hazırdır.
+
+Windows/IIS sürümü de depoda korunur; aşağıdaki IIS adımları yalnızca Windows kurulumları içindir.
 
 ## Windows / IIS kurulumu
 
@@ -77,6 +79,8 @@ Node.js geliştirme sunucusu aynı uygulama akışını yerel **SQLite** (`.data
 `downloads/thebooknest-local-db-update.zip` kod/görünüm dosyaları, veritabanı kitaplıklarının bulunduğu `bin` klasörü ve güncelleme notları içerir; mevcut kitap verilerinizi veya yönetici parolanızı içermez. Siteyi durdurup dosyaların ve `App_Data` klasörünün tamamının yedeğini alın; paket içindeki kod dosyaları ile `bin` klasörünü site köküne kopyalayın. .NET Framework 4.8 kurulu olmalı; mevcut `web.config` içindeki `httpRuntime` ve `compilation` ayarlarında `targetFramework="4.8"` kullanın. Yönetici parolanızı koruyun. `App_Data`, `content.json`, `img` ve kişisel `web.config` değerlerinizi koruyun. Önceki UTF-8 düzeltmesi uygulanmadıysa güncelleme notlarındaki `globalization` satırını mevcut `system.web` bölümünüze ekleyin. Ctrl+F5 ile yenileyin; panel tekrar giriş isteyebilir.
 
 ## Bulutta / yerelde geliştirme
+
+`npm WARN EBADENGINE` içinde `current: node v22...`, `required: >=24` görüyorsanız bağımlılık kurulumu tamamlanmış olabilir; Node.js 24 kurup aynı komutu yeniden çalıştırın. Sunucu, uyumsuz sürümde anlaşılır bir sürüm mesajıyla durur. `.nvmrc` ve `.node-version` 24 dalını belirtir.
 
 Node.js 24+ gerekir. Mevcut checkout'u kullanın; yeni bir Git worktree gerekmez.
 
