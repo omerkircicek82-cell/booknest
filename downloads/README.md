@@ -1,5 +1,7 @@
 # İndirilebilir paketler
 
+- `thebooknest-docker.zip`: `/site` altında Docker Compose yayını; Node.js 24, kalıcı SQLite ve mevcut Ubuntu Nginx yönlendirme örneği.
+
 - `thebooknest-ubuntu.zip`: Node.js 24 + SQLite sürümü; Ubuntu, Nginx ve systemd kurulum dosyaları dahildir.
 
 - `thebooknest-iis.zip`: Windows/IIS'e kurulacak site dosyaları. Kurulum adımları ZIP içindeki README.md dosyasında.

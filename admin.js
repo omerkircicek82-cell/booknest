@@ -1,4 +1,5 @@
 const $=s=>document.querySelector(s),API='save.ashx';
+const OFFLINE_KEY='booknest:offline:'+new URL('.',location.href).pathname;
 const get=(o,p)=>p.split('.').reduce((a,k)=>a&&a[k],o);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let D={},offline=false,dirty=false,cur=0;
@@ -232,18 +233,18 @@ if($('#lf')){ // ---- giriş sayfası
   $('#lf').onsubmit=async e=>{e.preventDefault();const p=$('#pw').value;$('#lmsg').textContent='';
     try{const r=await chk(p);
       if(r.status==403||r.status==429){const j=await r.json().catch(()=>({}));$('#lmsg').textContent=j.msg||'Şifre hatalı';return}
-      const j=await r.json();if(!r.ok){$('#lmsg').textContent=j.msg||'Giriş başarısız.';return}sessionStorage.removeItem('off');sessionStorage.removeItem('p');
+      const j=await r.json();if(!r.ok){$('#lmsg').textContent=j.msg||'Giriş başarısız.';return}sessionStorage.removeItem(OFFLINE_KEY);
 
       location.href=PANEL}
     catch(x){$('#lmsg').textContent='Sunucu işleyicisi (save.ashx) çalışmıyor.';$('#off').hidden=false}};
-  $('#off').onclick=()=>{sessionStorage.removeItem('p');sessionStorage.off='1';location.href=PANEL};
+  $('#off').onclick=()=>{sessionStorage.setItem(OFFLINE_KEY,'1');location.href=PANEL};
   chk().then(r=>r.ok&&(location.href=PANEL)).catch(()=>{});
 }
 if($('#app')){ // ---- panel sayfası
   $('#save').onclick=save;$('#dl').onclick=dl;
-  $('#out').onclick=async()=>{await fetch(API+'?action=logout',{method:'POST'}).catch(()=>{});sessionStorage.removeItem('p');sessionStorage.removeItem('off');location.href=LOGIN};
+  $('#out').onclick=async()=>{await fetch(API+'?action=logout',{method:'POST'}).catch(()=>{});sessionStorage.removeItem(OFFLINE_KEY);location.href=LOGIN};
   addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
   addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='s'){e.preventDefault();save()}});
-  if(sessionStorage.off){offline=true;start()}
+  if(sessionStorage.getItem(OFFLINE_KEY)){offline=true;start()}
   else chk().then(r=>r.ok?start():(location.href=LOGIN)).catch(()=>location.href=LOGIN);
 }

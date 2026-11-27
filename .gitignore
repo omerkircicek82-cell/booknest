@@ -9,3 +9,7 @@ App_Data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+.env.docker
+.env.docker.local
+backups/

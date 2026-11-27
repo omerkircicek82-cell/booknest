@@ -1,0 +1,26 @@
+# Only the runtime files below are sent to the build context.
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!server.js
+!lib/
+!lib/*.js
+!img/
+!img/*.jpg
+!img/*.jpeg
+!img/*.png
+!img/*.webp
+!index.html
+!kitap.html
+!admin.html
+!panel.html
+!script.js
+!book.js
+!admin.js
+!style.css
+!admin.css
+!content.json
+!deploy/
+!deploy/docker/
+!deploy/docker/healthcheck.cjs

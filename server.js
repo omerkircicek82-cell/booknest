@@ -5,8 +5,22 @@ const {lookupBooks,comparePrices,retailerFor}=require('./lib/catalog');
 const {LocalDatabase}=require('./lib/local-db');
 if(http.setGlobalProxyFromEnv)http.setGlobalProxyFromEnv();
 const ROOT=__dirname, DATA=path.resolve(process.env.DATA_DIR||path.join(ROOT,'.data'));
-const password=process.env.ADMIN_PASSWORD;
-if(!password||password.length<12){console.error('ADMIN_PASSWORD en az 12 karakter olmalı. .env.example dosyasını inceleyin.');process.exit(1);}
+function basePath(value){
+  if(!value||value==='/')return '';
+  if(!/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\/?$/.test(value))throw new Error('BASE_PATH /site gibi güvenli bir URL yolu olmalı.');
+  return value.replace(/\/$/,'');
+}
+let BASE_PATH,password=process.env.ADMIN_PASSWORD||'';
+try{
+  BASE_PATH=basePath(process.env.BASE_PATH||'');
+  if(process.env.ADMIN_PASSWORD_FILE){
+    if(password)throw new Error('ADMIN_PASSWORD ve ADMIN_PASSWORD_FILE birlikte kullanılamaz.');
+    try{password=require('node:fs').readFileSync(process.env.ADMIN_PASSWORD_FILE,'utf8').replace(/^\uFEFF/,'').replace(/[\r\n]+$/,'');}
+    catch{throw new Error('ADMIN_PASSWORD_FILE okunamadı. Secret dosyasını ve okuma iznini kontrol edin.');}
+  }
+  if(!password||password.length<12)throw new Error('ADMIN_PASSWORD veya ADMIN_PASSWORD_FILE ile en az 12 karakterlik yönetici parolası belirleyin.');
+}catch(error){console.error(error.message);process.exit(1);}
+const COOKIE_PATH=BASE_PATH+'/';
 const sessions=new Map(), failures=new Map(), cache=new Map(), pending=new Map();
 const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const contentPath=path.join(DATA,'content.json');
@@ -39,7 +53,13 @@ async function handler(req,res){
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('X-Frame-Options','DENY');
   let route='';
   try{
-    const u=new URL(req.url,'http://localhost');route=u.pathname;if(route==='/save.ashx'){const action=u.searchParams.get('action');route=action==='content'?'/content.json':action==='books'?'/api/books':action==='prices'?'/api/prices':action==='diagnostics'?'/api/diagnostics':action==='local-books'?'/api/local-books':'/api/admin';}
+    const u=new URL(req.url,'http://localhost');
+    if(BASE_PATH&&u.pathname===BASE_PATH){
+      if(req.method!=='GET'&&req.method!=='HEAD')return reply(res,405,{ok:false,msg:'Yöntem desteklenmiyor.'});
+      res.writeHead(308,{'Location':BASE_PATH+'/'+u.search,'Cache-Control':'no-store'});res.end();return;
+    }
+    if(BASE_PATH&&!u.pathname.startsWith(BASE_PATH+'/'))return reply(res,404,{ok:false,msg:'Bulunamadı.'});
+    route=BASE_PATH?u.pathname.slice(BASE_PATH.length):u.pathname;if(route==='/save.ashx'){const action=u.searchParams.get('action');route=action==='content'?'/content.json':action==='books'?'/api/books':action==='prices'?'/api/prices':action==='diagnostics'?'/api/diagnostics':action==='local-books'?'/api/local-books':'/api/admin';}
     if(req.method==='POST'&&!sameOrigin(req))return reply(res,403,{ok:false,msg:'İstek kaynağı geçersiz.'});
     if(route==='/api/admin'){
       if(req.method!=='POST')return reply(res,405,{ok:false,msg:'POST gerekli.'});
@@ -53,10 +73,10 @@ async function handler(req,res){
         const hash=x=>crypto.createHash('sha256').update(x).digest();
         if(!crypto.timingSafeEqual(hash(given),hash(password))){const count=f&&f.until>Date.now()?f.count+1:1;failures.set(ip,{count,until:Date.now()+600000});return reply(res,403,{ok:false,msg:'Şifre hatalı.'});}
         failures.delete(ip);const token=crypto.randomBytes(32).toString('hex');sessions.set(token,Date.now()+8*3600000);
-        res.setHeader('Set-Cookie','bn_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800'+(process.env.SECURE_COOKIE==='true'?'; Secure':''));return reply(res,200,{ok:true});
+        res.setHeader('Set-Cookie','bn_session='+token+'; HttpOnly; SameSite=Strict; Path='+COOKIE_PATH+'; Max-Age=28800'+(process.env.SECURE_COOKIE==='true'?'; Secure':''));return reply(res,200,{ok:true});
       }
       const token=authenticated(req);if(!token)return reply(res,401,{ok:false,msg:'Oturum süresi doldu. Yeniden giriş yapın.'});
-      if(action==='logout'){sessions.delete(token);res.setHeader('Set-Cookie','bn_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return reply(res,200,{ok:true});}
+      if(action==='logout'){sessions.delete(token);res.setHeader('Set-Cookie','bn_session=; HttpOnly; SameSite=Strict; Path='+COOKIE_PATH+'; Max-Age=0');return reply(res,200,{ok:true});}
       if(action==='diagnostics-clear'){database.clearDiagnostics();return reply(res,200,{ok:true});}
       if(action==='save'){const d=JSON.parse((await body(req)).toString('utf8'));const result=await save(d);return reply(res,200,{ok:true,msg:'Kaydedildi',...result});}
       if(action==='upload'){
@@ -70,6 +90,7 @@ async function handler(req,res){
       return reply(res,400,{ok:false,msg:'Bilinmeyen işlem.'});
     }
     if(req.method!=='GET'&&req.method!=='HEAD')return reply(res,405,{ok:false,msg:'Yöntem desteklenmiyor.'});
+    if(route==='/healthz'){database.status();return reply(res,200,{ok:true});}
     if(route==='/api/books'){
       if(!authenticated(req))return reply(res,401,{ok:false,msg:'Giriş gerekli.'});
       const context={title:u.searchParams.get('title')||'',author:u.searchParams.get('author')||'',isbn:u.searchParams.get('isbn')||'',language:u.searchParams.get('lang')==='all'?'all':'tr'};
@@ -101,5 +122,18 @@ async function handler(req,res){
     reply(res,e.status||(e.code==='ENOENT'?404:privateRoute?400:500),{ok:false,msg:e.code==='ENOENT'?'Bulunamadı.':privateRoute?e.message:'İşlem şu anda tamamlanamıyor. Lütfen daha sonra tekrar deneyin.'});
   }
 }
-async function main(){await fs.mkdir(path.join(DATA,'img'),{recursive:true});try{await fs.access(contentPath);}catch{await fs.copyFile(path.join(ROOT,'content.json'),contentPath);}database=new LocalDatabase(DATA);database.seed((await content()).books);const server=http.createServer(handler);server.listen(Number(process.env.PORT||3000),process.env.HOST||'0.0.0.0',()=>console.log('Book Nest sunucusu port '+server.address().port+' üzerinde hazır.'));}
+async function main(){
+  await fs.mkdir(path.join(DATA,'img'),{recursive:true});
+  try{await fs.access(contentPath);}catch{await fs.copyFile(path.join(ROOT,'content.json'),contentPath);}
+  database=new LocalDatabase(DATA);database.seed((await content()).books);
+  const server=http.createServer(handler);let stopping=false;
+  function stop(){
+    if(stopping)return;stopping=true;
+    const timeout=setTimeout(()=>{server.closeAllConnections();process.exit(1);},25000);timeout.unref();
+    server.close(async()=>{try{await saving;database.close();clearTimeout(timeout);process.exit(0);}catch{process.exit(1);}});
+    server.closeIdleConnections();
+  }
+  process.once('SIGTERM',stop);process.once('SIGINT',stop);
+  server.listen(Number(process.env.PORT||3000),process.env.HOST||'0.0.0.0',()=>console.log('Book Nest sunucusu port '+server.address().port+' üzerinde hazır.'));
+}
 main().catch(e=>{console.error(e.message);process.exit(1);});

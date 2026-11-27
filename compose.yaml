@@ -1,0 +1,34 @@
+name: booknest
+
+services:
+  booknest-site:
+    image: thebooknest:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      BASE_PATH: /site
+      DATA_DIR: /data
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.docker to at least 12 characters}
+      SECURE_COOKIE: ${SECURE_COOKIE:-true}
+      PRICE_FETCH_ENABLED: ${PRICE_FETCH_ENABLED:-true}
+    ports:
+      - "127.0.0.1:${BOOKNEST_PORT:-8090}:3000"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+
+volumes:
+  data:

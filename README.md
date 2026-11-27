@@ -1,8 +1,24 @@
 # The Book Nest
 
-Ubuntu için **Node.js 24 + SQLite** sürümünü kullanın: [Ubuntu kurulumu, Nginx ve systemd](deploy/ubuntu/README.md). Yönetici paneli, kalıcı kitap veritabanı ve özel kaynak günlükleri Node.js sunucusunda hazırdır.
+Bu dal, **Docker Compose ile `https://thebooknest.online/site/`** yayını için hazırlanmıştır. [Docker kurulum rehberi](deploy/docker/README.md) mevcut Ubuntu Nginx'e eklenecek `/site` yönlendirmesini ve hazır komutları içerir.
 
-Windows/IIS sürümü de depoda korunur; aşağıdaki IIS adımları yalnızca Windows kurulumları içindir.
+- Ayrı Compose projesi: `booknest`; uygulama servisi: `booknest-site`.
+- Host bağlantısı: `127.0.0.1:8090`; mevcut kelimeoyunu'nun `127.0.0.1:8080` bağlantısı korunur.
+- Node.js 24 imajın içinde çalışır. Kitaplar, görseller ve özel günlükler `booknest_data` volume'ünde kalır.
+- Admin adresi: `https://thebooknest.online/site/admin.html`. Oturum çerezi ve tarayıcı geçici ayarları `/site/` kapsamında tutulur.
+
+```bash
+cp .env.docker.example .env.docker
+chmod 600 .env.docker
+nano .env.docker
+docker compose -p booknest --env-file .env.docker up -d --build
+```
+
+`ADMIN_PASSWORD` alanına en az 12 karakterlik kendi parolanızı yazın. Ardından [Nginx location örneğini](deploy/docker/nginx-site-location.conf) mevcut alan adınızın HTTPS server bloğuna ekleyip `nginx -t && systemctl reload nginx` çalıştırın. Compose mevcut Nginx'i, oyun konteynerlerini veya DNS/TLS ayarlarını kendiliğinden değiştirmez.
+
+Doğrulama: 31 Node.js testi, kök ve `/site` altında Chromium akışları, gerçek Docker build/Compose çalışması, konteyner yeniden oluşturulduktan sonra SQLite/görsel kalıcılığı ve Nginx `/site` yönlendirmesi test edildi. `npm run test:docker` testin kendi rastgele Compose projesini oluşturup temizler; üretim volume'ünü kullanmaz.
+
+Aşağıdaki eski Ubuntu/systemd ve Windows/IIS adımları bu depodaki alternatif dağıtımlar içindir. Docker kurulumu için yukarıdaki rehberi kullanın.
 
 ## Windows / IIS kurulumu
 
